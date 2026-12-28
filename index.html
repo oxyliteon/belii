@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beli Source Code Kotak Masukan</title>
+<style>
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+body { font-family: system-ui, sans-serif; background: #171114; color: #f1e9eb; min-height: 100vh; display: grid; place-items: center; padding: 20px }
+main { width: min(380px, 100%); text-align: center; display: grid; gap: 14px }
+h1 { font-size: 1.4rem }
+.harga { font-size: 2.2rem; font-weight: 700; color: #ff6b88 }
+p { color: #d8c6cb; line-height: 1.5 }
+button, a { font: inherit; display: block; padding: 14px; border: 0; border-radius: 26px; background: #c81e45; color: #fff; text-decoration: none; cursor: pointer }
+button:disabled { opacity: .5 }
+</style>
+</head>
+<body>
+<main>
+  <h1>Source Code Kotak Masukan</h1>
+  <p>Chat pengunjung dan admin dengan HTML + Supabase, lengkap dengan panduan pasang.</p>
+  <div class="harga">Rp20.000</div>
+  <p id="status" aria-live="polite"></p>
+  <a id="unduh" hidden rel="noopener">Unduh produk</a>
+  <button id="beli">Beli sekarang</button>
+</main>
+<script>
+const URL_SB = 'https://zdrqmtubtsiajccxckza.supabase.co';
+const KEY_SB = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkcnFtdHVidHNpYWpjY3hja3phIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMDU5MDIsImV4cCI6MjExMTU4MTkwMn0.J10Nu5qVzDjU2115mD4DO3p8GrEkSdIb-xCmXchFVSQ';
+const $ = id => document.getElementById(id);
+
+async function panggil(nama, isi) {
+  const r = await fetch(URL_SB + '/functions/v1/' + nama, {
+    method: 'POST',
+    headers: { apikey: KEY_SB, Authorization: 'Bearer ' + KEY_SB, 'Content-Type': 'application/json' },
+    body: JSON.stringify(isi)
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.error === 'string' ? data.error : 'kode ' + r.status);
+  return data;
+}
+function ingat(id) { try { localStorage.setItem('pesanan', id); } catch {} }
+
+// ID dari Midtrans (setelah bayar) atau dari pesanan terakhir di HP ini
+let id = new URLSearchParams(location.search).get('order_id');
+if (id) ingat(id);
+else try { id = localStorage.getItem('pesanan'); } catch {}
+
+async function cek() {
+  try {
+    const { status, link } = await panggil('cek-status', { id });
+    if (status === 'lunas') {
+      $('status').textContent = 'Pembayaran diterima. Terima kasih!';
+      $('beli').hidden = true;
+      if (link) { $('unduh').href = link; $('unduh').hidden = false; }
+      return;
+    }
+    if (status === 'gagal') { $('status').textContent = 'Pembayaran gagal atau kedaluwarsa. Silakan beli lagi.'; return; }
+    $('status').textContent = 'Menunggu pembayaran…';
+  } catch (e) {
+    $('status').textContent = 'Belum bisa cek status: ' + e.message;
+  }
+  setTimeout(cek, 5000);
+}
+if (id) cek();
+
+$('beli').onclick = async () => {
+  $('beli').disabled = true;
+  $('status').textContent = 'Menyiapkan pembayaran…';
+  try {
+    const d = await panggil('buat-pesanan', {});
+    ingat(d.id);
+    location.href = d.url;
+  } catch (e) {
+    $('status').textContent = 'Gagal: ' + e.message;
+    $('beli').disabled = false;
+  }
+};
+// Aktifkan lagi tombol kalau kembali lewat tombol Back
+addEventListener('pageshow', () => $('beli').disabled = false);
+</script>
+</body>
+</html>
